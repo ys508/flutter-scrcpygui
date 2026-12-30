@@ -384,8 +384,10 @@ class ScrcpyUtils {
             : 0;
 
     final instances = ref.read(scrcpyInstanceProvider);
-    final info =
-        ref.read(infoProvider).firstWhere((i) => i.serialNo == device.serialNo);
+    final info = ref
+        .read(infoProvider)
+        .where((i) => i.serialNo == device.serialNo)
+        .firstOrNull;
 
     final defaultDeviceResolution = getDisplays(
                 (await CommandRunner.runScrcpyCommand(
@@ -394,13 +396,20 @@ class ScrcpyUtils {
                     .stdout)
             .firstWhereOrNull((d) => d.id == config.videoOptions.displayId)
             ?.resolution ??
-        info.displays.first.resolution;
+        info?.displays.firstOrNull?.resolution;
 
-    final workingResolution = config.videoOptions.displayId == 'new'
-        ? config.videoOptions.virtualDisplayOptions.resolution == DEFAULT
-            ? defaultDeviceResolution
-            : config.videoOptions.virtualDisplayOptions.resolution
-        : defaultDeviceResolution;
+    if (defaultDeviceResolution == null &&
+        !(config.videoOptions.displayId == 'new' &&
+            config.videoOptions.virtualDisplayOptions.resolution != DEFAULT)) {
+      // No display resolution available: skip auto-arrange instead
+      // of crashing.
+      return res;
+    }
+
+    final workingResolution = config.videoOptions.displayId == 'new' &&
+            config.videoOptions.virtualDisplayOptions.resolution != DEFAULT
+        ? config.videoOptions.virtualDisplayOptions.resolution
+        : defaultDeviceResolution!;
 
     final scale = workingResolution.resolutionHeight! /
         (screenSize.height * windowToScreenHeightRatio);
@@ -408,6 +417,22 @@ class ScrcpyUtils {
     final newWindowWidth = (workingResolution.resolutionWidth! / scale).ceil();
     final newWindowHeight =
         (workingResolution.resolutionHeight! / scale).ceil();
+
+    // Since scrcpy 5.1, --window-width/--window-height are expressed
+    // in physical pixels instead of logical units. Placement math
+    // above/below stays in logical units; only the size handed to
+    // scrcpy (and read back from running instances) is converted.
+    final scrcpyVersion = ref.read(scrcpyVersionProvider);
+    final usesPhysicalWindowSize =
+        (scrcpyVersion.parseVersionToInt() ?? 0) >=
+            ('5.1'.parseVersionToInt() ?? 0);
+    final pixelRatio =
+        usesPhysicalWindowSize ? (display.scaleFactor ?? 1.0) : 1.0;
+
+    ScrcpySize scrcpyWindowSize() => ScrcpySize(
+          width: (newWindowWidth * pixelRatio).ceil(),
+          height: (newWindowHeight * pixelRatio).ceil(),
+        );
 
     const int gap = 2; // Gap between windows
 
@@ -437,8 +462,12 @@ class ScrcpyUtils {
         .map((inst) => (
               x: inst.config.windowOptions.position!.x!,
               y: inst.config.windowOptions.position!.y!,
-              width: inst.config.windowOptions.size!.width!,
-              height: inst.config.windowOptions.size!.height!,
+              // Stored sizes are in scrcpy units (physical pixels
+              // since 5.1); convert back to logical for placement.
+              width: (inst.config.windowOptions.size!.width! / pixelRatio)
+                  .ceil(),
+              height: (inst.config.windowOptions.size!.height! / pixelRatio)
+                  .ceil(),
             ))
         .toList();
 
@@ -510,8 +539,7 @@ class ScrcpyUtils {
             return res.copyWith(
               windowOptions: res.windowOptions.copyWith(
                 position: ScrcpyPosition(x: x, y: y),
-                size:
-                    ScrcpySize(width: newWindowWidth, height: newWindowHeight),
+                size: scrcpyWindowSize(),
               ),
             );
           }
@@ -521,7 +549,7 @@ class ScrcpyUtils {
           return res.copyWith(
             windowOptions: res.windowOptions.copyWith(
               position: ScrcpyPosition(x: x, y: y),
-              size: ScrcpySize(width: newWindowWidth, height: newWindowHeight),
+              size: scrcpyWindowSize(),
             ),
           );
         }
@@ -531,8 +559,7 @@ class ScrcpyUtils {
             return res.copyWith(
               windowOptions: res.windowOptions.copyWith(
                 position: ScrcpyPosition(x: x, y: y),
-                size:
-                    ScrcpySize(width: newWindowWidth, height: newWindowHeight),
+                size: scrcpyWindowSize(),
               ),
             );
           }
@@ -542,7 +569,7 @@ class ScrcpyUtils {
           return res.copyWith(
             windowOptions: res.windowOptions.copyWith(
               position: ScrcpyPosition(x: x, y: y),
-              size: ScrcpySize(width: newWindowWidth, height: newWindowHeight),
+              size: scrcpyWindowSize(),
             ),
           );
         }

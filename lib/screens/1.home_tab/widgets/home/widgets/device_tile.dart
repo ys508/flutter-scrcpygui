@@ -187,18 +187,15 @@ class _DeviceTileState extends ConsumerState<DeviceTile> {
     final workDir = ref.read(execDirProvider);
 
     try {
-      final ip = await AdbUtils.getIpForUSB(workDir, widget.device);
+      final ipport =
+          await AdbUtils.switchUsbToWireless(workDir, widget.device);
 
-      await AdbUtils.tcpip5555(workDir, widget.device.id);
-
-      final result = await AdbUtils.connectWithIp(workDir, ipport: '$ip:5555');
-
-      if (!result.success) {
+      if (ipport == null) {
         showDialog(
           context: context,
           builder: (context) => ErrorDialog(
             title: el.statusLoc.error,
-            content: [Text(result.errorMessage)],
+            content: [Text(el.statusLoc.failed)],
           ),
         );
       }

@@ -4,8 +4,6 @@ import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:scrcpygui/db/db.dart';
 import 'package:scrcpygui/providers/version_provider.dart';
 import 'package:scrcpygui/utils/const.dart';
 import 'package:scrcpygui/utils/directory_utils.dart';
@@ -32,33 +30,21 @@ class SetupUtils {
       Directory("$appDir/data/flutter_assets/assets/exec/linux/scrcpy")
           .listSync();
 
-  static List<FileSystemEntity> get getEifaLinux =>
-      Directory("$appDir/data/flutter_assets/assets/exec/linux/eifa")
-          .listSync();
 
   static List<FileSystemEntity> get getWindowsExec =>
       Directory("$appDir\\data\\flutter_assets\\assets\\exec\\windows\\scrcpy")
           .listSync();
 
-  static List<FileSystemEntity> get getEifaWindows =>
-      Directory("$appDir\\data\\flutter_assets\\assets\\exec\\windows\\eifa")
-          .listSync();
 
   static List<FileSystemEntity> get getIntelMacExec => Directory(
           "$macAppDir/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/exec/mac-intel/scrcpy")
       .listSync();
 
-  static List<FileSystemEntity> get getEifaIntelMac => Directory(
-          "$macAppDir/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/exec/mac-intel/eifa")
-      .listSync();
 
   static List<FileSystemEntity> get getAppleMacExec => Directory(
           "$macAppDir/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/exec/mac-apple/scrcpy")
       .listSync();
 
-  static List<FileSystemEntity> get getEifaAppleMac => Directory(
-          "$macAppDir/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/exec/mac-apple/eifa")
-      .listSync();
 
   static Future<void> initScrcpy(WidgetRef ref) async {
     try {
@@ -107,33 +93,6 @@ class SetupUtils {
     }
   }
 
-  static Future<void> initEifa(WidgetRef ref) async {
-    final execDir = await DirectoryUtils.getExecDir();
-    final eifaDir = Directory(p.join(execDir.path, 'eifa'));
-    if (!eifaDir.existsSync()) {
-      await eifaDir.create();
-    }
-
-    String filename = Platform.isWindows ? 'eifa.exe' : 'eifa';
-    final hasEifa = eifaDir.listSync().isNotEmpty &&
-        eifaDir.listSync().any((ent) => ent.path.endsWith(filename));
-
-    final inUseEifaVersion = await Db.getEifaVersion();
-
-    if (!hasEifa || inUseEifaVersion != EIFA_VERSION) {
-      final eifaPath = await _getEifaExecPath();
-      final eifaByte = File(eifaPath.first.path).readAsBytesSync();
-
-      File file = File(p.join(eifaDir.path, filename));
-
-      await file.writeAsBytes(eifaByte, flush: true);
-
-      await _markAsExecutable('eifa', eifaDir.path);
-      await Db.saveEifaVersion(EIFA_VERSION);
-    }
-
-    ref.read(eifaDirProvider.notifier).state = eifaDir.path;
-  }
 
   static Future<void> saveCurrentScrcpyVersion(String version) async {
     final prefs = await SharedPreferences.getInstance();
@@ -233,28 +192,4 @@ class SetupUtils {
     }
   }
 
-  static Future<List<FileSystemEntity>> _getEifaExecPath() async {
-    logger.i('OS: ${Platform.operatingSystem}');
-
-    if (Platform.isLinux) {
-      final info = await DeviceInfoPlugin().linuxInfo;
-      logger.i(info.prettyName);
-
-      return getEifaLinux;
-    } else if (Platform.isMacOS) {
-      final info = await DeviceInfoPlugin().macOsInfo;
-      final arch = info.arch;
-
-      logger.i('Arch: $arch');
-
-      if (arch == 'x86_64') {
-        return getEifaIntelMac;
-      }
-      return getEifaAppleMac;
-    } else if (Platform.isWindows) {
-      return getEifaWindows;
-    } else {
-      throw Exception('Unsupported platform');
-    }
-  }
 }

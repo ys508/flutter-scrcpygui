@@ -5,12 +5,37 @@ class ScrcpyDisplay {
   final String id;
   final String resolution;
 
-  ScrcpyDisplay({required this.id, required this.resolution});
+  /// Details reported by scrcpy >= 5.1 in `--list-displays`.
+  /// All empty when parsed from older scrcpy output.
+  final String dpi;
+  final String type;
+  final String name;
+
+  ScrcpyDisplay({
+    required this.id,
+    required this.resolution,
+    this.dpi = '',
+    this.type = '',
+    this.name = '',
+  });
+
+  /// Human-readable label, e.g. `0: Built-in Screen (1080x2340, 420dpi)`.
+  String get label {
+    final details = [
+      resolution,
+      if (dpi.isNotEmpty) '${dpi}dpi',
+      if (type.isNotEmpty) type,
+    ].join(', ');
+    return name.isNotEmpty ? '$id: $name ($details)' : '$id ($details)';
+  }
 
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'id': id,
       'resolution': resolution,
+      'dpi': dpi,
+      'type': type,
+      'name': name,
     };
   }
 
@@ -18,6 +43,9 @@ class ScrcpyDisplay {
     return ScrcpyDisplay(
       id: map['id'] as String,
       resolution: map['resolution'] as String,
+      dpi: map['dpi'] as String? ?? '',
+      type: map['type'] as String? ?? '',
+      name: map['name'] as String? ?? '',
     );
   }
 
@@ -27,15 +55,25 @@ class ScrcpyDisplay {
       ScrcpyDisplay.fromMap(json.decode(source) as Map<String, dynamic>);
 
   @override
-  String toString() => 'id: $id, resolution: $resolution';
+  String toString() =>
+      'id: $id, resolution: $resolution, dpi: $dpi, type: $type, name: $name';
 
   @override
   bool operator ==(covariant ScrcpyDisplay other) {
     if (identical(this, other)) return true;
 
-    return other.id == id && other.resolution == resolution;
+    return other.id == id &&
+        other.resolution == resolution &&
+        other.dpi == dpi &&
+        other.type == type &&
+        other.name == name;
   }
 
   @override
-  int get hashCode => id.hashCode ^ resolution.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      resolution.hashCode ^
+      dpi.hashCode ^
+      type.hashCode ^
+      name.hashCode;
 }

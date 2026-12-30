@@ -11,6 +11,20 @@ class SWindowOptions {
   final ScrcpyPosition? position;
   final ScrcpySize? size;
 
+  /// Start in fullscreen.
+  final bool fullscreen;
+
+  /// Window background color, e.g. '#234567' (scrcpy >= 4.0).
+  /// Empty = no flag.
+  final String backgroundColor;
+
+  /// Do not lock the window aspect ratio (scrcpy >= 4.0).
+  final bool noAspectRatioLock;
+
+  /// How the video fits the window (scrcpy >= 4.0).
+  /// 'default' passes no flag; otherwise letterbox/unscaled/stretched.
+  final String renderFit;
+
   SWindowOptions({
     required this.noWindow,
     required this.noBorder,
@@ -18,6 +32,10 @@ class SWindowOptions {
     required this.timeLimit,
     this.position,
     this.size,
+    this.fullscreen = false,
+    this.backgroundColor = '',
+    this.noAspectRatioLock = false,
+    this.renderFit = 'default',
   });
 
   SWindowOptions copyWith({
@@ -27,6 +45,10 @@ class SWindowOptions {
     int? timeLimit,
     ScrcpyPosition? position,
     ScrcpySize? size,
+    bool? fullscreen,
+    String? backgroundColor,
+    bool? noAspectRatioLock,
+    String? renderFit,
   }) {
     return SWindowOptions(
       noWindow: noWindow ?? this.noWindow,
@@ -35,6 +57,10 @@ class SWindowOptions {
       timeLimit: timeLimit ?? this.timeLimit,
       position: position ?? this.position,
       size: size ?? this.size,
+      fullscreen: fullscreen ?? this.fullscreen,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      noAspectRatioLock: noAspectRatioLock ?? this.noAspectRatioLock,
+      renderFit: renderFit ?? this.renderFit,
     );
   }
 
@@ -46,6 +72,10 @@ class SWindowOptions {
       'timeLimit': timeLimit,
       'position': position?.toMap(),
       'size': size?.toMap(),
+      'fullscreen': fullscreen,
+      'backgroundColor': backgroundColor,
+      'noAspectRatioLock': noAspectRatioLock,
+      'renderFit': renderFit,
     };
   }
 
@@ -61,6 +91,10 @@ class SWindowOptions {
       size: map['size'] == null
           ? ScrcpySize()
           : ScrcpySize.fromMap(map['size'] as Map<String, dynamic>),
+      fullscreen: map['fullscreen'] as bool? ?? false,
+      backgroundColor: map['backgroundColor'] as String? ?? '',
+      noAspectRatioLock: map['noAspectRatioLock'] as bool? ?? false,
+      renderFit: map['renderFit'] as String? ?? 'default',
     );
   }
 
@@ -83,7 +117,11 @@ class SWindowOptions {
         other.alwaysOntop == alwaysOntop &&
         other.timeLimit == timeLimit &&
         other.position == position &&
-        other.size == size;
+        other.size == size &&
+        other.fullscreen == fullscreen &&
+        other.backgroundColor == backgroundColor &&
+        other.noAspectRatioLock == noAspectRatioLock &&
+        other.renderFit == renderFit;
   }
 
   @override
@@ -93,6 +131,10 @@ class SWindowOptions {
         alwaysOntop.hashCode ^
         timeLimit.hashCode ^
         position.hashCode ^
-        size.hashCode;
+        size.hashCode ^
+        fullscreen.hashCode ^
+        backgroundColor.hashCode ^
+        noAspectRatioLock.hashCode ^
+        renderFit.hashCode;
   }
 }

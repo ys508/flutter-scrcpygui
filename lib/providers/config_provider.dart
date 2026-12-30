@@ -65,6 +65,7 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
       String? videoCodec,
       String? videoEncoder,
       VideoFormat? videoFormat,
+      String? hwdec,
       bool setToDefault = false}) {
     final current = setToDefault
         ? state!.isRecording
@@ -81,6 +82,7 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
         videoCodec: videoCodec ?? current.videoCodec,
         videoEncoder: videoEncoder ?? current.videoEncoder,
         videoFormat: videoFormat ?? current.videoFormat,
+        hwdec: hwdec ?? current.hwdec,
       ),
     );
   }
@@ -89,16 +91,30 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
       {bool? disableDecorations,
       String? dpi,
       bool? preseveContent,
-      String? resolution}) {
+      String? resolution,
+      bool? flexDisplay,
+      String? vdName,
+      bool? desktopMode}) {
     final current = state!.videoOptions.virtualDisplayOptions;
+
+    // Desktop mode and disabled decorations are mutually exclusive
+    // in scrcpy; turning one on turns the other off.
+    var nextDisableDecorations =
+        disableDecorations ?? current.disableDecorations;
+    var nextDesktopMode = desktopMode ?? current.desktopMode;
+    if (desktopMode == true) nextDisableDecorations = false;
+    if (disableDecorations == true) nextDesktopMode = false;
 
     state = state!.copyWith(
       videoOptions: state!.videoOptions.copyWith(
         virtualDisplayOptions: current.copyWith(
-          disableDecorations: disableDecorations ?? current.disableDecorations,
+          disableDecorations: nextDisableDecorations,
           dpi: dpi ?? current.dpi,
           preseveContent: preseveContent ?? current.preseveContent,
           resolution: resolution ?? current.resolution,
+          flexDisplay: flexDisplay ?? current.flexDisplay,
+          vdName: vdName ?? current.vdName,
+          desktopMode: nextDesktopMode,
         ),
       ),
     );
@@ -144,7 +160,14 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
   }
 
   void setWindowConfig(
-      {bool? alwaysOntop, bool? noBorder, bool? noWindow, int? timeLimit}) {
+      {bool? alwaysOntop,
+      bool? noBorder,
+      bool? noWindow,
+      int? timeLimit,
+      bool? fullscreen,
+      String? backgroundColor,
+      bool? noAspectRatioLock,
+      String? renderFit}) {
     final current = state!.windowOptions;
     state = state!.copyWith(
       windowOptions: current.copyWith(
@@ -152,6 +175,10 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
         noBorder: noBorder ?? current.noBorder,
         noWindow: noWindow ?? current.noWindow,
         timeLimit: timeLimit ?? current.timeLimit,
+        fullscreen: fullscreen ?? current.fullscreen,
+        backgroundColor: backgroundColor ?? current.backgroundColor,
+        noAspectRatioLock: noAspectRatioLock ?? current.noAspectRatioLock,
+        renderFit: renderFit ?? current.renderFit,
       ),
     );
   }
@@ -161,7 +188,8 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
       bool? offScreenOnClose,
       bool? showTouches,
       bool? stayAwake,
-      bool? turnOffDisplay}) {
+      bool? turnOffDisplay,
+      bool? keepActive}) {
     final current = state!.deviceOptions;
 
     state = state!.copyWith(
@@ -171,6 +199,7 @@ class EditingConfigNotifier extends Notifier<ScrcpyConfig?> {
         showTouches: showTouches ?? current.showTouches,
         stayAwake: stayAwake ?? current.stayAwake,
         turnOffDisplay: turnOffDisplay ?? current.turnOffDisplay,
+        keepActive: keepActive ?? current.keepActive,
       ),
     );
   }

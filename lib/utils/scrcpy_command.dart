@@ -11,6 +11,42 @@ import 'package:scrcpygui/utils/extension.dart';
 import 'package:string_extensions/string_extensions.dart';
 
 class ScrcpyCommand {
+  /// Splits free-text additional flags on whitespace, keeping
+  /// single- or double-quoted values (which may contain spaces)
+  /// as a single argument, without the quotes.
+  ///
+  /// Example: `--vd-name="my display" --flex-display`
+  /// becomes `['--vd-name=my display', '--flex-display']`.
+  static List<String> parseAdditionalFlags(String flags) {
+    final result = <String>[];
+    final current = StringBuffer();
+    String? quote;
+
+    for (var i = 0; i < flags.length; i++) {
+      final char = flags[i];
+      if (quote != null) {
+        if (char == quote) {
+          quote = null;
+        } else {
+          current.write(char);
+        }
+      } else if (char == "'" || char == '"') {
+        quote = char;
+      } else if (char.trim().isEmpty) {
+        if (current.isNotEmpty) {
+          result.add(current.toString());
+          current.clear();
+        }
+      } else {
+        current.write(char);
+      }
+    }
+    if (current.isNotEmpty) {
+      result.add(current.toString());
+    }
+    return result;
+  }
+
   static List<String> buildCommand(
       WidgetRef ref, ScrcpyConfig config, AdbDevices device,
       {String? customName}) {
@@ -28,11 +64,13 @@ class ScrcpyCommand {
             .append(_videoBitrate(config)) // video bitrate
             .append(_maxFps(config)) // fps limit
             .append(_maxSize(config, deviceInfo)) // resolution scale
+            .append(_hwdec(config)) // host hardware decoding
             .append(_audioCodec(config)) // audio codec
             .append(_audioEncoder(config)) // audio encoder
             .append(_audioSourceAndDup(config)) // Audio source + audio dup
             .append(_audioBitrate(config)) // audio bitrate
             .append(_stayAwake(config)) // stay awake
+            .append(_keepActive(config)) // keep active
             .append(_showTouches(config)) // show touches
             .append(_noScreenSaver(config)) // disable screensaver
             .append(_screenOffOnStart(config)) // turn off display on start
@@ -40,6 +78,10 @@ class ScrcpyCommand {
             .append(_noWindow(config)) // hide window
             .append(_noBorder(config)) // no border
             .append(_alwaysOnTop(config)) // always ontop
+            .append(_fullscreen(config))
+            .append(_backgroundColor(config))
+            .append(_noAspectRatioLock(config))
+            .append(_renderFit(config))
             .append(_timeLimit(config)) // time limit
             .append(_mouseMode(config))
             .append(_mouseNoHover(config))
@@ -55,8 +97,10 @@ class ScrcpyCommand {
     var comm = command.split(' ') +
         [
           "--window-title=${customName ?? config.configName}",
+          // Passed as a single argument so names with spaces work.
+          _vdName(config),
           _recordingFormat(config, customName ?? config.configName),
-          ...config.additionalFlags.trim().split(' '),
+          ...parseAdditionalFlags(config.additionalFlags),
         ];
 
     comm.removeWhere((e) => e.trim().isEmpty);
@@ -133,17 +177,39 @@ class ScrcpyCommand {
 
       final dpi = vdOptions.dpi != DEFAULT ? '/${vdOptions.dpi}' : '';
 
-      final deco =
-          vdOptions.disableDecorations ? ' --no-vd-system-decorations' : '';
+      // Desktop mode and disabled decorations cannot be combined.
+      final deco = vdOptions.disableDecorations && !vdOptions.desktopMode
+          ? ' --no-vd-system-decorations'
+          : '';
 
       final preseve =
           vdOptions.preseveContent ? ' --no-vd-destroy-content' : '';
 
-      return '$newVd${res.isNotEmpty || dpi.isNotEmpty ? '=' : ''}$res$dpi$deco$preseve';
+      final flex = vdOptions.flexDisplay ? ' --flex-display' : '';
+
+      final desktop = vdOptions.desktopMode ? ' --vd-desktop-mode' : '';
+
+      return '$newVd${res.isNotEmpty || dpi.isNotEmpty ? '=' : ''}$res$dpi$deco$preseve$flex$desktop';
     }
 
     if (config.videoOptions.displayId != '0') {
       return ' --display-id=${config.videoOptions.displayId}';
+    }
+    return '';
+  }
+
+  static String _hwdec(ScrcpyConfig config) {
+    if (config.videoOptions.hwdec != 'default') {
+      return ' --hwdec=${config.videoOptions.hwdec}';
+    }
+    return '';
+  }
+
+  static String _vdName(ScrcpyConfig config) {
+    final vdOptions = config.videoOptions.virtualDisplayOptions;
+    if (config.videoOptions.displayId == 'new' &&
+        vdOptions.vdName.trim().isNotEmpty) {
+      return '--vd-name=${vdOptions.vdName.trim()}';
     }
     return '';
   }
@@ -159,10 +225,16 @@ class ScrcpyCommand {
     if (config.videoOptions.displayId == 'new') {
       return '';
     } else if (config.videoOptions.displayId != 'new') {
-      final maxRes = info.displays
-          .firstWhere((d) => d.id == config.videoOptions.displayId.toString())
-          .resolution
-          .split('x');
+      final matches = info.displays
+          .where((d) => d.id == config.videoOptions.displayId.toString())
+          .toList();
+      final display = matches.isEmpty ? null : matches.first;
+      if (display == null) {
+        // Display list unavailable (e.g. unparsable --list-displays
+        // output): skip --max-size instead of crashing.
+        return '';
+      }
+      final maxRes = display.resolution.split('x');
 
       final max = maxRes.map((e) => int.parse(e.removeLetters!)).toList();
       max.sort((a, b) => b.compareTo(a));
@@ -215,6 +287,10 @@ class ScrcpyCommand {
     return config.deviceOptions.stayAwake ? ' --stay-awake' : '';
   }
 
+  static String _keepActive(ScrcpyConfig config) {
+    return config.deviceOptions.keepActive ? ' --keep-active' : '';
+  }
+
   static String _showTouches(ScrcpyConfig config) {
     return config.deviceOptions.showTouches ? ' --show-touches' : '';
   }
@@ -243,6 +319,33 @@ class ScrcpyCommand {
 
   static String _alwaysOnTop(ScrcpyConfig config) {
     return config.windowOptions.alwaysOntop ? ' --always-on-top' : '';
+  }
+
+  static String _fullscreen(ScrcpyConfig config) {
+    return config.windowOptions.fullscreen && !config.windowOptions.noWindow
+        ? ' --fullscreen'
+        : '';
+  }
+
+  static String _backgroundColor(ScrcpyConfig config) {
+    final color = config.windowOptions.backgroundColor.trim();
+    if (color.isNotEmpty) {
+      return ' --background-color=$color';
+    }
+    return '';
+  }
+
+  static String _noAspectRatioLock(ScrcpyConfig config) {
+    return config.windowOptions.noAspectRatioLock
+        ? ' --no-window-aspect-ratio-lock'
+        : '';
+  }
+
+  static String _renderFit(ScrcpyConfig config) {
+    if (config.windowOptions.renderFit != 'default') {
+      return ' --render-fit=${config.windowOptions.renderFit}';
+    }
+    return '';
   }
 
   static String _timeLimit(ScrcpyConfig config) {

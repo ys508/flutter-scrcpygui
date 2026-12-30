@@ -8,12 +8,17 @@ class SDeviceOptions {
   final bool noScreensaver;
   final bool offScreenOnClose;
 
+  /// Keep the device active without changing its settings
+  /// (scrcpy >= 4.0, works over wireless too).
+  final bool keepActive;
+
   SDeviceOptions({
     required this.turnOffDisplay,
     required this.stayAwake,
     required this.showTouches,
     required this.noScreensaver,
     required this.offScreenOnClose,
+    this.keepActive = false,
   });
 
   SDeviceOptions copyWith({
@@ -22,6 +27,7 @@ class SDeviceOptions {
     bool? showTouches,
     bool? noScreensaver,
     bool? offScreenOnClose,
+    bool? keepActive,
   }) {
     return SDeviceOptions(
       turnOffDisplay: turnOffDisplay ?? this.turnOffDisplay,
@@ -29,6 +35,7 @@ class SDeviceOptions {
       showTouches: showTouches ?? this.showTouches,
       noScreensaver: noScreensaver ?? this.noScreensaver,
       offScreenOnClose: offScreenOnClose ?? this.offScreenOnClose,
+      keepActive: keepActive ?? this.keepActive,
     );
   }
 
@@ -39,6 +46,7 @@ class SDeviceOptions {
       'showTouches': showTouches,
       'noScreensaver': noScreensaver,
       'offScreenOnClose': offScreenOnClose,
+      'keepActive': keepActive,
     };
   }
 
@@ -49,6 +57,7 @@ class SDeviceOptions {
       showTouches: map['showTouches'] as bool,
       noScreensaver: map['noScreensaver'] as bool,
       offScreenOnClose: map['offScreenOnClose'] as bool,
+      keepActive: map['keepActive'] as bool? ?? false,
     );
   }
 
@@ -70,7 +79,8 @@ class SDeviceOptions {
         other.stayAwake == stayAwake &&
         other.showTouches == showTouches &&
         other.noScreensaver == noScreensaver &&
-        other.offScreenOnClose == offScreenOnClose;
+        other.offScreenOnClose == offScreenOnClose &&
+        other.keepActive == keepActive;
   }
 
   @override
@@ -79,6 +89,7 @@ class SDeviceOptions {
         stayAwake.hashCode ^
         showTouches.hashCode ^
         noScreensaver.hashCode ^
-        offScreenOnClose.hashCode;
+        offScreenOnClose.hashCode ^
+        keepActive.hashCode;
   }
 }

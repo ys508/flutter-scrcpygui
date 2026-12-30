@@ -7,7 +7,6 @@
 #include "generated_plugin_registrant.h"
 
 #include <bonsoir_windows/bonsoir_windows_plugin_c_api.h>
-#include <encrypt_decrypt_plus/encrypt_decrypt_plus_plugin_c_api.h>
 #include <irondash_engine_context/irondash_engine_context_plugin_c_api.h>
 #include <msvcredist/msvcredist_plugin_c_api.h>
 #include <screen_retriever_windows/screen_retriever_windows_plugin_c_api.h>
@@ -19,8 +18,6 @@
 void RegisterPlugins(flutter::PluginRegistry* registry) {
   BonsoirWindowsPluginCApiRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("BonsoirWindowsPluginCApi"));
-  EncryptDecryptPlusPluginCApiRegisterWithRegistrar(
-      registry->GetRegistrarForPlugin("EncryptDecryptPlusPluginCApi"));
   IrondashEngineContextPluginCApiRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("IrondashEngineContextPluginCApi"));
   MsvcredistPluginCApiRegisterWithRegistrar(

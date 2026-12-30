@@ -13,23 +13,19 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:localization/localization.dart';
 import 'package:scrcpygui/providers/automation_provider.dart';
 import 'package:scrcpygui/providers/config_provider.dart';
 import 'package:scrcpygui/providers/device_info_provider.dart';
 import 'package:scrcpygui/screens/1.home_tab/sub_page/config_screen/sub_page/log_screen/log_screen.dart';
 import 'package:scrcpygui/utils/app_utils.dart';
 import 'package:scrcpygui/utils/scrcpy_utils.dart';
-import 'package:scrcpygui/utils/server_utils_ws.dart';
 import 'package:scrcpygui/widgets/navigation_shell.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'providers/adb_provider.dart';
-import 'providers/companion_server_state_provider.dart';
 import 'providers/scrcpy_provider.dart';
-import 'providers/server_settings_provider.dart';
 import 'screens/1.home_tab/sub_page/config_screen/widgets/config_screen_sections/preview_and_test.dart';
 import 'utils/automation_utils.dart';
 import 'utils/bonsoir_utils.dart';
@@ -49,7 +45,6 @@ class MainScreen extends ConsumerStatefulWidget {
 class _MainScreenState extends ConsumerState<MainScreen>
     with WindowListener, TrayListener, AutomaticKeepAliveClientMixin {
   late BonsoirDiscovery discovery;
-  final ServerUtilsWs _serverUtils = ServerUtilsWs();
 
   Timer? autoDevicesPingTimer;
   Timer? autoLaunchConfigTimer;
@@ -80,7 +75,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
     autoDevicesPingTimer?.cancel();
     autoLaunchConfigTimer?.cancel();
     runningInstancePingTimer?.cancel();
-    _serverUtils.stopServer(ref);
     node.dispose();
     super.dispose();
   }
@@ -150,8 +144,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
   }
 
   Future<void> _init() async {
-    final companionSettings = ref.read(companionServerProvider);
-
     await windowManager.setPreventClose(true);
     TrayUtils.initTray(ref, context);
 
@@ -187,38 +179,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
       _startAutoLaunchConfig();
       _startRunningInstancePing();
 
-      final effectiveIp = await getEffectiveIp(ref);
-      ref.read(companionServerProvider.notifier).setEndpoint(effectiveIp);
-
-      if (companionSettings.startOnLaunch) {
-        try {
-          await _serverUtils.startServer(ref,
-              ipAddress: InternetAddress(effectiveIp));
-
-          final serverState = ref.read(companionServerStateProvider);
-          ref.read(companionServerProvider.notifier)
-            ..setPort(serverState.port)
-            ..setEndpoint(serverState.ip);
-        } on Exception catch (e) {
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-                title: Text(el.statusLoc.error),
-                content: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: sectionWidth, minWidth: sectionWidth),
-                  child: Text(
-                      'Failed to start companion server.\n\n${e.toString()}'),
-                ),
-                actions: [
-                  Button.secondary(
-                    onPressed: () => context.pop(),
-                    child: Text(el.buttonLabelLoc.close),
-                  )
-                ]),
-          );
-        }
-      }
     });
   }
 

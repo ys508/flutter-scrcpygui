@@ -22,7 +22,6 @@ const PKEY_SCRCPYVERSION = 'scrcpy-version';
 
 const PKEY_APP_CONFIG_PAIR = 'app-config-pair';
 
-const PKEY_COMPANION_SERVER_SETTINGS = 'companion-server-settings';
 
 const PKEY_LAST_WIN_SIZE = 'last-win-size';
 
@@ -34,6 +33,5 @@ const PKEY_AUTO_LAUNCH = 'auto-launch';
 
 const PKEY_APPGRID_SETTINGS = 'appgrid-settings';
 
-const PKEY_EIFA_VERSION = 'eifa-version';
 
 const PKEY_HIDE_ICON_EXTRACTOR_DISCLAIMER = 'hide-icon-extractor-disclaimer';

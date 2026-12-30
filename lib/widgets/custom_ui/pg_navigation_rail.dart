@@ -10,16 +10,13 @@ import 'package:scrcpygui/providers/config_provider.dart';
 import 'package:scrcpygui/screens/1.home_tab/home_tab.dart';
 import 'package:scrcpygui/screens/2.connect_tab/connect_tab.dart';
 import 'package:scrcpygui/utils/custom_scheme.dart';
-import 'package:scrcpygui/widgets/extractor_indicator.dart';
 import 'package:scrcpygui/widgets/navigation_shell.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
-import '../../providers/icon_extractor_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../screens/1.home_tab/sub_page/config_screen/config_screen.dart';
 import '../../screens/3.scrcpy_manager_tab/scrcpy_manager.dart';
 import '../../screens/4.settings_tab/settings_tab.dart';
-import '../../screens/5.companion_tab/companion_tab.dart';
 import '../../screens/about_tab/about_tab.dart';
 
 class PgNavigationRail extends ConsumerStatefulWidget {
@@ -69,7 +66,6 @@ class _PgNavigationRailState extends ConsumerState<PgNavigationRail>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final toExtract = ref.watch(iconsToExtractProvider);
 
     return TapRegion(
       onTapOutside: (event) =>
@@ -115,28 +111,21 @@ class _PgNavigationRailState extends ConsumerState<PgNavigationRail>
                 label: el.scrcpyManagerLoc.title,
                 route: ScrcpyManagerTab.route,
               ),
-              PgNavRailButton(
-                index: 3,
-                icon: Icons.phone_android_rounded,
-                label: el.companionLoc.title,
-                route: CompanionTab.route,
-              ),
               Divider(),
               PgNavRailButton(
-                index: 4,
+                index: 3,
                 icon: Icons.settings_rounded,
                 label: el.settingsLoc.title,
                 route: SettingsTab.route,
               ),
               Divider(),
               PgNavRailButton(
-                index: 5,
+                index: 4,
                 icon: Icons.info_rounded,
                 label: el.aboutLoc.title,
                 route: AboutTab.route,
               ),
               Spacer(),
-              if (toExtract.isNotEmpty) ExtractorIndicator(),
             ],
           ),
         ),

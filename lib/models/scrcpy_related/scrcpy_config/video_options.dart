@@ -15,6 +15,10 @@ class SVideoOptions {
   final String displayId;
   final SVirtualDisplayOptions virtualDisplayOptions;
 
+  /// Hardware decoding on the host (scrcpy >= 5.0).
+  /// 'default' passes no flag; otherwise auto/disabled/vaapi/d3d11va/videotoolbox.
+  final String hwdec;
+
   SVideoOptions({
     required this.videoFormat,
     required this.videoCodec,
@@ -24,6 +28,7 @@ class SVideoOptions {
     required this.maxFPS,
     required this.displayId,
     required this.virtualDisplayOptions,
+    this.hwdec = 'default',
   });
 
   SVideoOptions copyWith({
@@ -35,6 +40,7 @@ class SVideoOptions {
     double? maxFPS,
     String? displayId,
     SVirtualDisplayOptions? virtualDisplayOptions,
+    String? hwdec,
   }) {
     return SVideoOptions(
       videoFormat: videoFormat ?? this.videoFormat,
@@ -46,6 +52,7 @@ class SVideoOptions {
       displayId: displayId ?? this.displayId,
       virtualDisplayOptions:
           virtualDisplayOptions ?? this.virtualDisplayOptions,
+      hwdec: hwdec ?? this.hwdec,
     );
   }
 
@@ -58,7 +65,8 @@ class SVideoOptions {
       'videoBitrate': videoBitrate,
       'maxFPS': maxFPS,
       'displayId': displayId,
-      'virtualDisplayOptions': virtualDisplayOptions.toMap()
+      'virtualDisplayOptions': virtualDisplayOptions.toMap(),
+      'hwdec': hwdec,
     };
   }
 
@@ -75,6 +83,7 @@ class SVideoOptions {
           ? SVirtualDisplayOptions.fromMap(
               map['virtualDisplayOptions'] as Map<String, dynamic>)
           : defaultVdOptions,
+      hwdec: map['hwdec'] as String? ?? 'default',
     );
   }
 
@@ -99,7 +108,8 @@ class SVideoOptions {
         other.videoBitrate == videoBitrate &&
         other.maxFPS == maxFPS &&
         other.displayId == displayId &&
-        other.virtualDisplayOptions == virtualDisplayOptions;
+        other.virtualDisplayOptions == virtualDisplayOptions &&
+        other.hwdec == hwdec;
   }
 
   @override
@@ -111,7 +121,8 @@ class SVideoOptions {
         videoBitrate.hashCode ^
         maxFPS.hashCode ^
         displayId.hashCode ^
-        virtualDisplayOptions.hashCode;
+        virtualDisplayOptions.hashCode ^
+        hwdec.hashCode;
   }
 }
 
@@ -121,11 +132,24 @@ class SVirtualDisplayOptions {
   final bool disableDecorations;
   final bool preseveContent;
 
+  /// Resize the virtual display with the window (scrcpy >= 4.0).
+  final bool flexDisplay;
+
+  /// Custom virtual display name (scrcpy >= 5.1). Empty = no flag.
+  final String vdName;
+
+  /// Desktop mode for the virtual display (scrcpy >= 5.2).
+  /// Mutually exclusive with [disableDecorations].
+  final bool desktopMode;
+
   SVirtualDisplayOptions({
     required this.resolution,
     required this.dpi,
     required this.disableDecorations,
     required this.preseveContent,
+    this.flexDisplay = false,
+    this.vdName = '',
+    this.desktopMode = false,
   });
 
   SVirtualDisplayOptions copyWith({
@@ -133,12 +157,18 @@ class SVirtualDisplayOptions {
     String? dpi,
     bool? disableDecorations,
     bool? preseveContent,
+    bool? flexDisplay,
+    String? vdName,
+    bool? desktopMode,
   }) {
     return SVirtualDisplayOptions(
       resolution: resolution ?? this.resolution,
       dpi: dpi ?? this.dpi,
       disableDecorations: disableDecorations ?? this.disableDecorations,
       preseveContent: preseveContent ?? this.preseveContent,
+      flexDisplay: flexDisplay ?? this.flexDisplay,
+      vdName: vdName ?? this.vdName,
+      desktopMode: desktopMode ?? this.desktopMode,
     );
   }
 
@@ -148,6 +178,9 @@ class SVirtualDisplayOptions {
       'dpi': dpi,
       'disableDecorations': disableDecorations,
       'preseveContent': preseveContent,
+      'flexDisplay': flexDisplay,
+      'vdName': vdName,
+      'desktopMode': desktopMode,
     };
   }
 
@@ -156,8 +189,11 @@ class SVirtualDisplayOptions {
       resolution:
           map['resolution'] != null ? map['resolution'] as String : DEFAULT,
       dpi: map['dpi'] != null ? map['dpi'] as String : DEFAULT,
-      disableDecorations: map['disableDecorations'] as bool,
-      preseveContent: map['preseveContent'] as bool,
+      disableDecorations: map['disableDecorations'] as bool? ?? false,
+      preseveContent: map['preseveContent'] as bool? ?? false,
+      flexDisplay: map['flexDisplay'] as bool? ?? false,
+      vdName: map['vdName'] as String? ?? '',
+      desktopMode: map['desktopMode'] as bool? ?? false,
     );
   }
 
@@ -179,7 +215,10 @@ class SVirtualDisplayOptions {
     return other.resolution == resolution &&
         other.dpi == dpi &&
         other.disableDecorations == disableDecorations &&
-        other.preseveContent == preseveContent;
+        other.preseveContent == preseveContent &&
+        other.flexDisplay == flexDisplay &&
+        other.vdName == vdName &&
+        other.desktopMode == desktopMode;
   }
 
   @override
@@ -187,6 +226,9 @@ class SVirtualDisplayOptions {
     return resolution.hashCode ^
         dpi.hashCode ^
         disableDecorations.hashCode ^
-        preseveContent.hashCode;
+        preseveContent.hashCode ^
+        flexDisplay.hashCode ^
+        vdName.hashCode ^
+        desktopMode.hashCode;
   }
 }

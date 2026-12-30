@@ -101,19 +101,11 @@ class _AppGridIconState extends ConsumerState<AppGridIcon> {
       return;
     }
 
-    // If not found locally, try to fetch it
-    if (!noIconApps.contains(widget.app)) {
-      setState(() {
-        processingIcon = true;
-      });
-      fetchedIcon = await IconDb.fetchAndSaveIcon(widget.app.packageName);
-      if (fetchedIcon == null) {
-        if (mounted) {
-          ref
-              .read(missingIconProvider.notifier)
-              .addMissing(widget.device.serialNo, widget.app);
-        }
-      }
+    // No local icon: mark as missing (icons are not fetched).
+    if (mounted) {
+      ref
+          .read(missingIconProvider.notifier)
+          .addMissing(widget.device.serialNo, widget.app);
     }
 
     if (mounted) {
@@ -346,15 +338,11 @@ class _AppGridIconState extends ConsumerState<AppGridIcon> {
                 });
               }
 
-              File? fetchedIcon =
-                  await IconDb.fetchAndSaveIcon(widget.app.packageName);
-
-              if (fetchedIcon == null) {
-                if (await IconDb.iconExists(widget.app.packageName)) {
-                  final file = await IconDb.getIconFile(widget.app.packageName);
-                  await file?.delete();
-                }
+              if (await IconDb.iconExists(widget.app.packageName)) {
+                final file = await IconDb.getIconFile(widget.app.packageName);
+                await file?.delete();
               }
+              File? fetchedIcon;
 
               if (mounted) {
                 _iconFile = fetchedIcon;

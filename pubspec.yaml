@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.18
+version: 1.4.23
 
 environment:
   sdk: '>=3.4.4 <4.0.0'
@@ -39,7 +39,6 @@ dependencies:
   device_info_plus: ^11.3.3
   dio: ^5.7.0
   easiest_localization: ^2.0.1
-  encrypt_decrypt_plus: ^2.0.0
   file_picker: ^10.2.0
   flex_color_picker: ^3.5.1
   flutter:
@@ -51,10 +50,7 @@ dependencies:
   fpdart: ^1.1.1
   go_router: ^16.1.0
   go_transitions: ^0.8.1
-  google_fonts: ^6.2.1
   hexcolor: ^3.0.1
-  html: ^0.15.6
-  http: ^1.4.0
   hugeicons: ^0.0.7
   image: ^4.5.4
   intl: ^0.20.2
@@ -109,13 +105,9 @@ flutter:
   assets:
     - assets/
     - assets/exec/linux/scrcpy/
-    - assets/exec/linux/eifa/
     - assets/exec/windows/scrcpy/
-    - assets/exec/windows/eifa/
     - assets/exec/mac-intel/scrcpy/
-    - assets/exec/mac-intel/eifa/
     - assets/exec/mac-apple/scrcpy/
-    - assets/exec/mac-apple/eifa/
     - assets/i18n/
 
   # An image asset can refer to one or more resolution-specific "variants", see

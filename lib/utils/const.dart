@@ -14,13 +14,11 @@ import 'package:scrcpygui/screens/1.home_tab/sub_page/device_settings_screen/dev
 import 'package:scrcpygui/utils/directory_utils.dart';
 import 'package:scrcpygui/utils/themes.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
-import 'package:uuid/uuid.dart';
 
 import '../models/scrcpy_related/scrcpy_config.dart';
 import '../models/scrcpy_related/scrcpy_enum.dart';
 import '../models/settings_model/app_theme.dart';
 import '../models/settings_model/auto_arrange_origin.dart';
-import '../models/settings_model/companion_server_settings.dart';
 
 final List<ScrcpyConfig> defaultConfigs = [
   defaultMirror,
@@ -201,16 +199,6 @@ final defaultAppBehaviour = AppBehaviour(
   autoArrangeOrigin: AutoArrangeOrigin.off,
 );
 
-final defaultCompanionServerSettings = CompanionServerSettings(
-  id: Uuid().v4(),
-  name: 'Scrcpy GUI',
-  port: '8080',
-  startOnLaunch: false,
-  endpoint: '',
-  adapter: '',
-  secret: 'scrcpygui-is-okay',
-  blocklist: [],
-);
 
 final defaultSettings = AppSettings(
   looks: defaultTheme,

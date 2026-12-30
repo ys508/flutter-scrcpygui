@@ -35,6 +35,7 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
   late TextEditingController maxFPSController;
   late TextEditingController vdResolutionController;
   late TextEditingController vdDPIController;
+  late TextEditingController vdNameController;
 
   bool loading = false;
   List<ScrcpyDisplay> onRefreshedDisplays = [];
@@ -63,6 +64,10 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
           ? ''
           : selectedConfig.videoOptions.virtualDisplayOptions.dpi,
     );
+
+    vdNameController = TextEditingController(
+      text: selectedConfig.videoOptions.virtualDisplayOptions.vdName,
+    );
     super.initState();
   }
 
@@ -72,6 +77,7 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
     maxFPSController.dispose();
     vdResolutionController.dispose();
     vdDPIController.dispose();
+    vdNameController.dispose();
     super.dispose();
   }
 
@@ -96,6 +102,8 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
         // const Divider(),
         _buildVideoCodecNFormatSelector(context, selectedConfig, info),
         const Divider(),
+        _buildHwdecSelector(selectedConfig),
+        const Divider(),
         _buildVideoBitrate(context),
         const Divider(),
         _buildMaxFPS(selectedConfig),
@@ -119,14 +127,20 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
 
       final displays = getDisplays(res.stdout);
 
-      final updatedInfo = info.copyWith(displays: displays);
+      // Keep the previous list if parsing returned nothing, so a
+      // scrcpy output format change cannot wipe the display list.
+      if (displays.isNotEmpty) {
+        final updatedInfo = info.copyWith(displays: displays);
 
-      ref.read(infoProvider.notifier).addOrEditDeviceInfo(updatedInfo);
+        ref.read(infoProvider.notifier).addOrEditDeviceInfo(updatedInfo);
+      }
 
       final currentSelectedId =
           ref.read(configScreenConfig)?.videoOptions.displayId ?? '0';
 
-      if (displays.where((d) => d.id == currentSelectedId).isEmpty) {
+      if (currentSelectedId != 'new' &&
+          displays.isNotEmpty &&
+          displays.where((d) => d.id == currentSelectedId).isEmpty) {
         ref.read(configScreenConfig.notifier).setVideoConfig(displayId: '0');
       }
     } finally {
@@ -173,7 +187,17 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
     final displays = info.displays;
 
     final displayDD = [
-      ...displays.map((d) => (d.id, d.id)),
+      ...displays.map((d) => (d.id, d.label)),
+      // Keep the current selection selectable even if the display
+      // list could not be retrieved.
+      if (selectedConfig.videoOptions.displayId != 'new' &&
+          displays
+              .where((d) => d.id == selectedConfig.videoOptions.displayId)
+              .isEmpty)
+        (
+          selectedConfig.videoOptions.displayId,
+          selectedConfig.videoOptions.displayId
+        ),
       ('new', 'New display'),
     ];
     final theme = Theme.of(context);
@@ -310,6 +334,58 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
                             onChanged: (value) => _onVdDestroyContentChanged(),
                           ),
                         ),
+                        Divider(),
+                        ConfigCustom(
+                          title: 'Flex display',
+                          subtitle: selectedConfig.videoOptions
+                                  .virtualDisplayOptions.flexDisplay
+                              ? "'--flex-display' flag (scrcpy >= 4.0)"
+                              : 'Resize the virtual display with the window',
+                          showinfo: showInfo,
+                          childExpand: false,
+                          onPressed: _onVdFlexDisplayChanged,
+                          child: Checkbox(
+                            state: selectedConfig.videoOptions
+                                    .virtualDisplayOptions.flexDisplay
+                                ? CheckboxState.checked
+                                : CheckboxState.unchecked,
+                            onChanged: (value) => _onVdFlexDisplayChanged(),
+                          ),
+                        ),
+                        Divider(),
+                        ConfigCustom(
+                          title: 'Desktop mode',
+                          subtitle: selectedConfig.videoOptions
+                                  .virtualDisplayOptions.desktopMode
+                              ? "'--vd-desktop-mode' flag (scrcpy >= 5.2)"
+                              : 'Use desktop mode for the virtual display',
+                          showinfo: showInfo,
+                          childExpand: false,
+                          onPressed: _onVdDesktopModeChanged,
+                          child: Checkbox(
+                            state: selectedConfig.videoOptions
+                                    .virtualDisplayOptions.desktopMode
+                                ? CheckboxState.checked
+                                : CheckboxState.unchecked,
+                            onChanged: (value) => _onVdDesktopModeChanged(),
+                          ),
+                        ),
+                        Divider(),
+                        ConfigUserInput(
+                          placeholder: const Text('eg: my display'),
+                          inputFormatters: [],
+                          showinfo: showInfo,
+                          label: 'Display name',
+                          subtitle: vdNameController.text.isEmpty
+                              ? 'Custom virtual display name (scrcpy >= 5.1)'
+                              : "'--vd-name=${vdNameController.text}' flag",
+                          controller: vdNameController,
+                          onChanged: (value) {
+                            ref
+                                .read(configScreenConfig.notifier)
+                                .setVirtDisplayConfig(vdName: value);
+                          },
+                        ),
                       ],
                     ),
                   ],
@@ -386,6 +462,51 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
         disableDecorations: !currentVdOptions.disableDecorations);
   }
 
+  void _onVdFlexDisplayChanged() {
+    final selectedConfig = ref.read(configScreenConfig)!;
+    var currentVdOptions = selectedConfig.videoOptions.virtualDisplayOptions;
+    ref
+        .read(configScreenConfig.notifier)
+        .setVirtDisplayConfig(flexDisplay: !currentVdOptions.flexDisplay);
+  }
+
+  void _onVdDesktopModeChanged() {
+    final selectedConfig = ref.read(configScreenConfig)!;
+    var currentVdOptions = selectedConfig.videoOptions.virtualDisplayOptions;
+    ref
+        .read(configScreenConfig.notifier)
+        .setVirtDisplayConfig(desktopMode: !currentVdOptions.desktopMode);
+  }
+
+  Widget _buildHwdecSelector(ScrcpyConfig selectedConfig) {
+    final showInfo = ref.watch(configScreenShowInfo);
+    const options = [
+      'default',
+      'auto',
+      'disabled',
+      'vaapi',
+      'd3d11va',
+      'videotoolbox',
+    ];
+
+    return ConfigDropdownOthers(
+      showinfo: showInfo,
+      initialValue: selectedConfig.videoOptions.hwdec,
+      onSelected: (value) {
+        ref
+            .read(configScreenConfig.notifier)
+            .setVideoConfig(hwdec: value as String);
+      },
+      items: options
+          .map((e) => SelectItemButton(value: e, child: Text(e)))
+          .toList(),
+      label: 'Hardware decoding',
+      subtitle: selectedConfig.videoOptions.hwdec == 'default'
+          ? 'Host decoding, default is auto (scrcpy >= 5.0)'
+          : "'--hwdec=${selectedConfig.videoOptions.hwdec}' flag",
+    );
+  }
+
   void _onVdDestroyContentChanged() {
     final selectedConfig = ref.read(configScreenConfig)!;
 
@@ -399,12 +520,22 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
   Widget _buildResolutionScale(ScrcpyConfig selectedConfig, DeviceInfo info) {
     final showInfo = ref.watch(configScreenShowInfo);
 
-    final displaySize = info.displays
-        .firstWhere(
-            (f) => f.id == selectedConfig.videoOptions.displayId.toString(),
-            orElse: () => info.displays.firstWhere((d) => d.id == '0'))
-        .resolution
-        .split('x');
+    final matchingDisplays = info.displays
+        .where((f) => f.id == selectedConfig.videoOptions.displayId.toString())
+        .toList();
+    final fallbackDisplays =
+        info.displays.where((d) => d.id == '0').toList();
+    final display = matchingDisplays.isNotEmpty
+        ? matchingDisplays.first
+        : fallbackDisplays.isNotEmpty
+            ? fallbackDisplays.first
+            : null;
+
+    if (display == null) {
+      return const SizedBox.shrink();
+    }
+
+    final displaySize = display.resolution.split('x');
 
     final max = displaySize.map((e) => int.parse(e.removeLetters!)).toList();
     max.sort((a, b) => b.compareTo(a));
@@ -495,10 +626,10 @@ class _VideoConfigState extends ConsumerState<VideoConfig> {
               ),
             ),
             ...info.videoEncoders
-                .firstWhere((ve) =>
+                .where((ve) =>
                     ve.codec ==
                     ref.read(configScreenConfig)!.videoOptions.videoCodec)
-                .encoder
+                .expand((ve) => ve.encoder)
                 .map(
                   (enc) => SelectItemButton(
                     value: enc,

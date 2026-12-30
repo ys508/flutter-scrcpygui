@@ -20,7 +20,6 @@ import 'package:scrcpygui/screens/1.home_tab/sub_page/device_settings_screen/dev
 import 'package:scrcpygui/screens/2.connect_tab/connect_tab.dart';
 import 'package:scrcpygui/screens/3.scrcpy_manager_tab/scrcpy_manager.dart';
 import 'package:scrcpygui/screens/4.settings_tab/settings_tab.dart';
-import 'package:scrcpygui/screens/5.companion_tab/companion_tab.dart';
 import 'package:scrcpygui/screens/about_tab/about_tab.dart';
 import 'package:scrcpygui/utils/const.dart';
 import 'package:scrcpygui/utils/custom_scheme.dart';
@@ -215,14 +214,6 @@ final _router = GoRouter(
             GoRoute(
               path: ScrcpyManagerTab.route,
               builder: (context, state) => const ScrcpyManagerTab(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: CompanionTab.route,
-              builder: (context, state) => const CompanionTab(),
             ),
           ],
         ),

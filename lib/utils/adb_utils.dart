@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:awesome_extensions/awesome_extensions.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrcpygui/models/device_info_model.dart';
 import 'package:scrcpygui/providers/adb_provider.dart';
@@ -192,6 +193,82 @@ class AdbUtils {
     );
   }
 
+  /// Default gateway addresses of this PC.
+  ///
+  /// When the PC is connected to the phone's hotspot (tethering),
+  /// the gateway is the phone itself, so wireless ADB can connect
+  /// to `gateway:port` even though mDNS discovery does not work
+  /// across the hotspot.
+  static Future<List<String>> getDefaultGateways() async {
+    try {
+      if (Platform.isWindows) {
+        final res = await Process.run('powershell', [
+          '-NoProfile',
+          '-Command',
+          "Get-NetRoute -DestinationPrefix '0.0.0.0/0' | "
+              'Sort-Object RouteMetric | '
+              'Select-Object -ExpandProperty NextHop',
+        ]);
+        final gateways = res.stdout
+            .toString()
+            .splitLines()
+            .map((e) => e.trim())
+            .where((e) => e.isIpv4)
+            .toSet()
+            .toList();
+        if (gateways.isNotEmpty) return gateways;
+
+        final ipconfig = await Process.run('ipconfig', []);
+        return parseWindowsGateways(ipconfig.stdout.toString());
+      } else if (Platform.isLinux) {
+        final res = await Process.run('ip', ['route', 'show', 'default']);
+        return parseLinuxGateways(res.stdout.toString());
+      } else if (Platform.isMacOS) {
+        final res = await Process.run('route', ['-n', 'get', 'default']);
+        return parseMacGateways(res.stdout.toString());
+      }
+    } on Exception catch (e) {
+      logger.e('Error getting default gateway', error: e);
+    }
+    return [];
+  }
+
+  static List<String> parseWindowsGateways(String ipconfigOutput) {
+    final gateways = <String>[];
+    // "Default Gateway . . . . . . . . . : 192.168.43.1"
+    final regex = RegExp(r':\s*(\d{1,3}(?:\.\d{1,3}){3})\s*$');
+    for (final line in ipconfigOutput.splitLines()) {
+      if (!line.contains('Gateway') && !line.contains('ゲートウェイ')) {
+        continue;
+      }
+      final match = regex.firstMatch(line);
+      final ip = match?.group(1);
+      if (ip != null && ip.isIpv4 && !gateways.contains(ip)) {
+        gateways.add(ip);
+      }
+    }
+    return gateways;
+  }
+
+  static List<String> parseLinuxGateways(String ipRouteOutput) {
+    final gateways = <String>[];
+    final regex = RegExp(r'default via (\d{1,3}(?:\.\d{1,3}){3})');
+    for (final match in regex.allMatches(ipRouteOutput)) {
+      final ip = match.group(1)!;
+      if (ip.isIpv4 && !gateways.contains(ip)) {
+        gateways.add(ip);
+      }
+    }
+    return gateways;
+  }
+
+  static List<String> parseMacGateways(String routeOutput) {
+    final match =
+        RegExp(r'gateway:\s*(\d{1,3}(?:\.\d{1,3}){3})').firstMatch(routeOutput);
+    final ip = match?.group(1);
+    return ip != null && ip.isIpv4 ? [ip] : [];
+  }
+
   //using mdns
   static Future<WiFiResult> connectWithMdns(WidgetRef ref,
       {required String id, required String from}) async {
@@ -260,27 +337,65 @@ class AdbUtils {
         args: ['pair', deviceName, code]);
   }
 
-  static Future<String> getIpForUSB(String workDir, AdbDevices dev) async {
-    String? ip;
-    try {
-      logger.i('Getting ip for ${dev.id}');
+  /// Candidate IPs of the phone, from its routing table.
+  ///
+  /// Covers both joining a Wi-Fi network (wlan0 client address)
+  /// and tethering (the hotspot/AP interface address, which is
+  /// also this PC's default gateway).
+  static List<String> parsePhoneIps(String ipRouteOutput) {
+    final wlan = <String>[];
+    final others = <String>[];
+    final srcRegex = RegExp(r'src (\d{1,3}(?:\.\d{1,3}){3})');
+    for (final line in ipRouteOutput.splitLines()) {
+      final ip = srcRegex.firstMatch(line)?.group(1);
+      if (ip == null || !ip.isIpv4) continue;
+      final list = line.contains('wlan') ? wlan : others;
+      if (!list.contains(ip)) list.add(ip);
+    }
+    return [...wlan, ...others];
+  }
 
+  static Future<List<String>> getIpsForUSB(
+      String workDir, AdbDevices dev) async {
+    try {
       final res = await CommandRunner.runAdbCommand(workDir,
           args: ['-s', (dev.serialNo), 'shell', 'ip', 'route']);
-
-      final res2 = res.stdout.toString().splitLines();
-
-      final res3 = res2.lastWhere((e) => e.contains('wlan0'));
-
-      final res4 = res3.split(' ').lastWhere((e) => e.isIpv4 || e.isIpv6);
-
-      ip = res4.trim();
+      return parsePhoneIps(res.stdout.toString());
     } on Exception catch (e) {
       logger.e('Error getting ip for ${dev.id}', error: e);
-      ip = '';
+      return [];
     }
+  }
 
-    return ip;
+  static Future<String> getIpForUSB(String workDir, AdbDevices dev) async {
+    final ips = await getIpsForUSB(workDir, dev);
+    return ips.firstOrNull ?? '';
+  }
+
+  /// One-button switch from USB to wireless ADB.
+  ///
+  /// Enables TCP listening on the phone (port 5555, no pairing
+  /// needed), then connects to the first reachable candidate:
+  /// the phone's own interface addresses and this PC's default
+  /// gateway (the phone, when tethered to its hotspot).
+  /// Returns the connected `ip:port`, or null on failure.
+  static Future<String?> switchUsbToWireless(
+      String workDir, AdbDevices dev) async {
+    final candidates = <String>[
+      ...await getDefaultGateways(),
+      ...await getIpsForUSB(workDir, dev),
+    ].toSet().toList();
+
+    await tcpip5555(workDir, dev.id);
+    // adbd restarts when switching to TCP mode
+    await Future.delayed(1.seconds);
+
+    for (final ip in candidates) {
+      final ipport = '$ip:5555';
+      final res = await connectWithIp(workDir, ipport: ipport);
+      if (res.success) return ipport;
+    }
+    return null;
   }
 
   static Future<List<String>> getScrcpyServerPIDs() async {
@@ -408,7 +523,10 @@ List<AudioEncoder> _getAudioEncoders(String res) {
 
 List<ScrcpyDisplay> getDisplays(String res) {
   RegExp idRegex = RegExp(r'(?<=--display-id=)\d+');
-  RegExp resolutionRegex = RegExp(r'\((\d+x\d+)\)');
+  // scrcpy <= 5.0: --display-id=0    (1080x2340)
+  // scrcpy >= 5.1: --display-id=0    (1080x2340 420dpi, internal, "Built-in Screen")
+  RegExp detailsRegex = RegExp(
+      r'\(\s*(\d+x\d+)(?:\s+(\d+)dpi)?(?:\s*,\s*([^,")]+))?(?:\s*,\s*"([^"]*)")?\s*\)');
   List<ScrcpyDisplay> displays = [];
 
   try {
@@ -420,10 +538,16 @@ List<ScrcpyDisplay> getDisplays(String res) {
 
     for (final info in displayInfo) {
       final id = idRegex.stringMatch(info);
-      final resolutionMatch = resolutionRegex.firstMatch(info);
-      final resolution = resolutionMatch?.group(1);
+      final detailsMatch = detailsRegex.firstMatch(info);
+      final resolution = detailsMatch?.group(1);
       if (id != null && resolution != null) {
-        displays.add(ScrcpyDisplay(id: id, resolution: resolution));
+        displays.add(ScrcpyDisplay(
+          id: id,
+          resolution: resolution,
+          dpi: detailsMatch?.group(2) ?? '',
+          type: detailsMatch?.group(3)?.trim() ?? '',
+          name: detailsMatch?.group(4) ?? '',
+        ));
       }
     }
   } on Exception catch (e) {

@@ -46,6 +46,23 @@ class _DeviceConfigState extends ConsumerState<DeviceConfig> {
         ),
         const Divider(),
         ConfigCustom(
+          onPressed: _toggleKeepActive,
+          childBackgroundColor: Colors.transparent,
+          title: 'Keep active',
+          showinfo: showInfo,
+          subtitle: selectedConfig.deviceOptions.keepActive
+              ? "'--keep-active' flag (scrcpy >= 4.0)"
+              : 'Prevent sleep without changing device settings',
+          childExpand: false,
+          child: Checkbox(
+            state: selectedConfig.deviceOptions.keepActive
+                ? CheckboxState.checked
+                : CheckboxState.unchecked,
+            onChanged: (value) => _toggleKeepActive(),
+          ),
+        ),
+        const Divider(),
+        ConfigCustom(
           onPressed: disabled ? null : _toggleShowTouches,
           childExpand: false,
           showinfo: showInfo,
@@ -134,6 +151,14 @@ class _DeviceConfigState extends ConsumerState<DeviceConfig> {
     ref
         .read(configScreenConfig.notifier)
         .setDeviceConfig(stayAwake: !stayAwake);
+  }
+
+  void _toggleKeepActive() {
+    final config = ref.read(configScreenConfig)!;
+    final keepActive = config.deviceOptions.keepActive;
+    ref
+        .read(configScreenConfig.notifier)
+        .setDeviceConfig(keepActive: !keepActive);
   }
 
   void _toggleShowTouches() {

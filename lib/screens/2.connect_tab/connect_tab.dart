@@ -24,6 +24,7 @@ import '../../providers/version_provider.dart';
 import '../../utils/adb_utils.dart';
 import '../1.home_tab/widgets/home/widgets/connection_error_dialog.dart';
 import 'widgets/ip_connect.dart';
+import 'widgets/tethering_connect.dart';
 import 'widgets/wifi_scan_result.dart';
 
 class ConnectTab extends ConsumerStatefulWidget {
@@ -135,6 +136,10 @@ class ConnectTabSmall extends ConsumerWidget {
               children: [IPConnect(controller: ipInput)],
             ),
             PgSectionCard(
+              label: 'Tethering (hotspot)',
+              children: const [TetheringConnect()],
+            ),
+            PgSectionCard(
               cardPadding: const EdgeInsets.all(8),
               label: el.connectLoc.withMdns
                   .label(count: '${bonsoirDevices.length}'),
@@ -174,6 +179,8 @@ class ConnectTabBig extends ConsumerWidget {
               spacing: 8,
               children: [
                 IPConnect(controller: ipInput),
+                Divider(),
+                const TetheringConnect(),
                 Divider(),
                 Container(
                     margin: EdgeInsets.only(bottom: 8),

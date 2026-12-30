@@ -5,7 +5,6 @@ import 'package:scrcpygui/models/app_config_pair.dart';
 import 'package:scrcpygui/models/automation.dart';
 import 'package:scrcpygui/models/device_info_model.dart';
 import 'package:scrcpygui/models/settings_model/app_grid_settings.dart';
-import 'package:scrcpygui/models/settings_model/companion_server_settings.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,7 +12,6 @@ import '../models/adb_devices.dart';
 import '../models/scrcpy_related/scrcpy_config.dart';
 import '../models/settings_model/app_settings.dart';
 import '../providers/config_provider.dart';
-import '../providers/version_provider.dart';
 import '../utils/const.dart';
 import '../utils/prefs_key.dart';
 
@@ -198,24 +196,9 @@ class Db {
   Server API Key DB
   */
 
-  static Future<CompanionServerSettings?> getCompanionServerSettings() async {
-    final prefs = await SharedPreferences.getInstance();
 
-    final res = prefs.getString(PKEY_COMPANION_SERVER_SETTINGS);
 
-    if (res == null) {
-      return null;
-    } else {
-      return CompanionServerSettings.fromJson(res);
-    }
-  }
 
-  static Future<void> saveCompanionServerSettings(
-      CompanionServerSettings settings) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString(PKEY_COMPANION_SERVER_SETTINGS, settings.toJson());
-  }
 
   /*
   Automation DB
@@ -272,28 +255,9 @@ class Db {
     }
   }
 
-  static Future<String> saveEifaVersion(String version) async {
-    final prefs = await SharedPreferences.getInstance();
 
-    prefs.setString(PKEY_EIFA_VERSION, version);
-    return version;
-  }
 
-  static Future<String> getEifaVersion() async {
-    final prefs = await SharedPreferences.getInstance();
 
-    final res = prefs.getString(PKEY_EIFA_VERSION);
 
-    if (res == null) {
-      return EIFA_VERSION;
-    } else {
-      return res;
-    }
-  }
 
-  static Future<void> hideIconExtractorDisclaimerDialog() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    prefs.setBool(PKEY_HIDE_ICON_EXTRACTOR_DISCLAIMER, true);
-  }
 }

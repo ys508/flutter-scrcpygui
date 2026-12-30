@@ -17,18 +17,23 @@ class WindowConfig extends ConsumerStatefulWidget {
 
 class _WindowConfigState extends ConsumerState<WindowConfig> {
   late TextEditingController timeLimitController;
+  late TextEditingController backgroundColorController;
 
   @override
   void initState() {
-    final timeLimit = ref.read(configScreenConfig)!.windowOptions.timeLimit;
+    final windowOptions = ref.read(configScreenConfig)!.windowOptions;
+    final timeLimit = windowOptions.timeLimit;
     timeLimitController = TextEditingController(
         text: timeLimit == 0 ? '-' : timeLimit.toString());
+    backgroundColorController =
+        TextEditingController(text: windowOptions.backgroundColor);
     super.initState();
   }
 
   @override
   void dispose() {
     timeLimitController.dispose();
+    backgroundColorController.dispose();
     super.dispose();
   }
 
@@ -100,6 +105,79 @@ class _WindowConfigState extends ConsumerState<WindowConfig> {
           ),
         ),
         const Divider(),
+        ConfigCustom(
+          onPressed: _toggleFullscreen,
+          childExpand: false,
+          showinfo: showInfo,
+          childBackgroundColor: Colors.transparent,
+          title: 'Fullscreen',
+          subtitle: selectedConfig.windowOptions.fullscreen
+              ? "'--fullscreen' flag"
+              : 'Start in fullscreen',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Checkbox(
+              state: selectedConfig.windowOptions.fullscreen
+                  ? CheckboxState.checked
+                  : CheckboxState.unchecked,
+              onChanged: (value) => _toggleFullscreen(),
+            ),
+          ),
+        ),
+        const Divider(),
+        ConfigCustom(
+          onPressed: _toggleAspectRatioLock,
+          childExpand: false,
+          showinfo: showInfo,
+          childBackgroundColor: Colors.transparent,
+          title: 'Unlock aspect ratio',
+          subtitle: selectedConfig.windowOptions.noAspectRatioLock
+              ? "'--no-window-aspect-ratio-lock' flag (scrcpy >= 4.0)"
+              : 'Allow resizing the window freely',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Checkbox(
+              state: selectedConfig.windowOptions.noAspectRatioLock
+                  ? CheckboxState.checked
+                  : CheckboxState.unchecked,
+              onChanged: (value) => _toggleAspectRatioLock(),
+            ),
+          ),
+        ),
+        const Divider(),
+        ConfigDropdownOthers(
+          showinfo: showInfo,
+          initialValue: selectedConfig.windowOptions.renderFit,
+          onSelected: (value) {
+            ref
+                .read(configScreenConfig.notifier)
+                .setWindowConfig(renderFit: value as String);
+          },
+          items: const ['default', 'letterbox', 'unscaled', 'stretched']
+              .map((e) => SelectItemButton(value: e, child: Text(e)))
+              .toList(),
+          label: 'Render fit',
+          subtitle: selectedConfig.windowOptions.renderFit == 'default'
+              ? 'How the video fits the window (scrcpy >= 4.0)'
+              : "'--render-fit=${selectedConfig.windowOptions.renderFit}' flag",
+        ),
+        const Divider(),
+        ConfigUserInput(
+          showinfo: showInfo,
+          label: 'Background color',
+          placeholder: const Text('eg: #234567'),
+          inputFormatters: [],
+          controller: backgroundColorController,
+          subtitle: backgroundColorController.text.isEmpty
+              ? 'Window background color (scrcpy >= 4.0)'
+              : "'--background-color=${backgroundColorController.text}' flag",
+          onChanged: (value) {
+            ref
+                .read(configScreenConfig.notifier)
+                .setWindowConfig(backgroundColor: value);
+          },
+        ),
+        const Divider(),
         ConfigUserInput(
           showinfo: showInfo,
           label: el.windowSection.timeLimit.label,
@@ -152,6 +230,22 @@ class _WindowConfigState extends ConsumerState<WindowConfig> {
     ref
         .read(configScreenConfig.notifier)
         .setWindowConfig(alwaysOntop: !alwaysOntop);
+  }
+
+  void _toggleFullscreen() {
+    final config = ref.read(configScreenConfig);
+    final fullscreen = config!.windowOptions.fullscreen;
+    ref
+        .read(configScreenConfig.notifier)
+        .setWindowConfig(fullscreen: !fullscreen);
+  }
+
+  void _toggleAspectRatioLock() {
+    final config = ref.read(configScreenConfig);
+    final noAspectRatioLock = config!.windowOptions.noAspectRatioLock;
+    ref
+        .read(configScreenConfig.notifier)
+        .setWindowConfig(noAspectRatioLock: !noAspectRatioLock);
   }
 
   void _setTimeLimit(String value) {
